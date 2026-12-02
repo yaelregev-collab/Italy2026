@@ -5,7 +5,8 @@ Usage: python3 tools/build_page.py MAP.kmz [addresses.json] > app/src/main/asset
 
 addresses.json (optional) maps a place name to the address line shown and sent to Waze.
 Without it: the KML <address>, else an "Address:" line in the description, else the place name.
-Optional environment: TRIP_TITLE (page heading), TRIP_ACCENT / TRIP_ACCENT_DARK (layer bar colour).
+Optional environment: TRIP_TITLE (page heading), TRIP_ACCENT / TRIP_ACCENT_DARK (layer bar colour),
+TRIP_SKIP_LAYERS (layer names to leave out, separated by |).
 """
 import base64, html, json, os, re, sys, urllib.parse, zipfile
 import xml.etree.ElementTree as ET
@@ -109,8 +110,11 @@ def main():
     title = text(doc, 'name') if doc is not None else 'My trip'
     folders = list(root.iter(K + 'Folder')) or [doc]
 
+    skip = {n.strip() for n in os.environ.get('TRIP_SKIP_LAYERS', '').split('|') if n.strip()}
     places, sections = [], []
     for fi, folder in enumerate(folders):
+        if text(folder, 'name') in skip:
+            continue
         rows = []
         for pm in folder.findall('k:Placemark', NS):
             point = pm.find('.//k:Point/k:coordinates', NS)

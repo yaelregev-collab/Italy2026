@@ -11,7 +11,7 @@ Each place shows its map icon, address, **Waze** (navigates to the exact pin), *
 ## Update a trip's places
 1. In My Maps: ⋮ → Export to KML/KMZ → Entire map → Download (KMZ).
 2. Save it as `trips/<trip>/map.kmz` (optional: `trips/<trip>/addresses.json`, place name → address line).
-3. `python3 tools/build_page.py trips/<trip>/map.kmz trips/<trip>/addresses.json > app/src/<trip>/assets/index.html`
+3. Bucharest: `sh trips/bucharest/build.sh`. Italy: `python3 tools/build_page.py trips/italy/map.kmz trips/italy/addresses.json > app/src/italy/assets/index.html`
 4. Push to `main`. GitHub Actions builds every trip's APK and publishes them under **Releases**.
 
 ## Install

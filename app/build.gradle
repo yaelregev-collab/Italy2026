@@ -6,8 +6,21 @@ android {
         applicationId 'com.yael.italy2026'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '2.0'
+    }
+    flavorDimensions 'trip'
+    productFlavors {
+        italy {
+            dimension 'trip'
+            applicationId 'com.yael.italy2026'
+            resValue 'string', 'app_name', 'Italy 2026'
+        }
+        bucharest {
+            dimension 'trip'
+            applicationId 'com.yael.bucharest2026'
+            resValue 'string', 'app_name', 'Bocharest Trip 2026'
+        }
     }
     signingConfigs {
         trip {

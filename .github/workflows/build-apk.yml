@@ -1,4 +1,4 @@
-# Builds the installable APK on every push to main and publishes it as a GitHub Release.
+# Builds the trip apps (one APK per trip) on every push to main and publishes it as a GitHub Release.
 name: Build APK
 on:
   push:
@@ -34,14 +34,16 @@ jobs:
       - name: Build
         run: gradle --no-daemon assembleDebug
       - name: Rename
-        run: cp app/build/outputs/apk/debug/app-debug.apk Italy2026.apk
+        run: |
+          cp app/build/outputs/apk/italy/debug/app-italy-debug.apk Italy2026.apk
+          cp app/build/outputs/apk/bucharest/debug/app-bucharest-debug.apk BucharestTrip2026.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Italy2026-apk
-          path: Italy2026.apk
+          name: trip-apks
+          path: "*.apk"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" Italy2026.apk --title "Italy 2026 app ($TAG)" --notes "Download Italy2026.apk on your phone and open it to install." --latest
+          gh release create "$TAG" Italy2026.apk BucharestTrip2026.apk --title "Trip apps ($TAG)" --notes "Download the trip's .apk on your phone and open it to install." --latest

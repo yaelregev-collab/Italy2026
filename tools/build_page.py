@@ -4,7 +4,7 @@
 Usage: python3 tools/build_page.py MAP.kmz [addresses.json] > app/src/main/assets/index.html
 
 addresses.json (optional) maps a place name to the address line shown and sent to Waze.
-Without it, the KML <address> is used, or else the place name.
+Without it: the KML <address>, else an "Address:" line in the description, else the place name.
 Optional environment: TRIP_TITLE (page heading), TRIP_ACCENT / TRIP_ACCENT_DARK (layer bar colour).
 """
 import base64, html, json, os, re, sys, urllib.parse, zipfile
@@ -18,15 +18,54 @@ def text(el, tag):
     return (el.findtext('k:' + tag, namespaces=NS) or '').strip()
 
 
-def clean_description(raw):
-    """KML descriptions are loose HTML: keep line breaks, drop other tags, make links tappable."""
-    s = re.sub(r'<br\s*/?>', '\n', raw, flags=re.I)
+def to_text(raw):
+    """KML descriptions are loose HTML: keep line breaks, drop other tags."""
+    s = re.sub(r'<br\s*/?>', '\n', raw or '', flags=re.I)
     s = re.sub(r'</?(p|div|li)[^>]*>', '\n', s, flags=re.I)
     s = re.sub(r'<img[^>]*>', '', s, flags=re.I)
     s = re.sub(r'<[^>]+>', '', s)
     s = html.unescape(s)
     s = re.sub(r'[ \t]+\n', '\n', s)
-    s = re.sub(r'\n{3,}', '\n\n', s).strip()
+    return re.sub(r'\n{3,}', '\n\n', s).strip()
+
+
+def clean_description(raw):
+    return to_html(to_text(raw))
+
+
+# Section headings used in map descriptions, e.g. "Opening Hours (All Week):", "Itinerary Notes:"
+LABELS = re.compile(r'(?:(?<=\s)|^)(Opening Hours(?: \([^)]*\))?|Itinerary Notes|Details|Website|Address|Notes|Phone|Tips?|Prices?|Tickets?)\s*:\s*')
+DAY_BREAK = re.compile(r'(?<=[^\s,])[ \t]+(?=(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b[^:\n]{0,15}:)')
+
+
+def split_sections(raw):
+    """Returns (blocks, address): blocks are [label, html] pairs for the info page."""
+    t = to_text(raw)
+    if not t:
+        return [], ''
+    marks = list(LABELS.finditer(t))
+    if not marks:
+        return [['Description', to_html(t)]], ''
+    blocks, address = [], ''
+    lead = t[:marks[0].start()].strip()
+    if lead:
+        blocks.append(['Description', to_html(lead)])
+    for m, nxt in zip(marks, marks[1:] + [None]):
+        label = m.group(1)
+        body = t[m.end(): nxt.start() if nxt else len(t)].strip()
+        if not body:
+            continue
+        if label == 'Address':
+            address = ' '.join(body.split())
+            continue
+        if label.startswith('Opening Hours'):
+            body = DAY_BREAK.sub('\n', body)
+        blocks.append([label, to_html(body)])
+    return blocks, address
+
+
+def to_html(s):
+    """Escape text, make links tappable, keep line breaks."""
     out = []
     for part in re.split(r'(https?://[^\s<>"]+)', s):
         if part.startswith(('http://', 'https://')):
@@ -80,17 +119,17 @@ def main():
                 continue
             lon, lat = coords.text.strip().split()[0].split(',')[:2]
             name = text(pm, 'name') or 'Unnamed place'
-            addr = addresses.get(name) or text(pm, 'address') or name
-            extra = []
+            blocks, desc_addr = split_sections(text(pm, 'description'))
+            addr = addresses.get(name) or text(pm, 'address') or desc_addr or name
             for d in pm.findall('.//k:Data', NS):
                 label = d.get('name') or ''
                 val = (d.findtext('k:value', namespaces=NS) or '').strip()
                 if val and label.lower() not in ('name', 'description', 'gx_media_links'):
-                    extra.append([label, clean_description(val)])
+                    blocks.append([label, clean_description(val)])
             i = len(places)
             places.append({
                 'name': name, 'addr': addr, 'icon': icon_for(pm),
-                'desc': clean_description(text(pm, 'description')), 'extra': extra,
+                'blocks': blocks,
                 'waze': f"waze://?q={urllib.parse.quote(addr)}&ll={lat},{lon}",
             })
             p = places[i]
@@ -208,8 +247,9 @@ function openInfo(i){
   $('i-addr').textContent = p.addr;
   $('i-waze').href = p.waze;
   $('i-copy').href = 'copy:' + encodeURIComponent(p.addr);
-  let h = '<div class="block"><h3>Description</h3>' + (p.desc || '<span class="empty">No description on the map for this place.</span>') + '</div>';
-  for (const [label, val] of p.extra) h += '<div class="block"><h3>' + esc(label) + '</h3>' + val + '</div>';
+  let h = '';
+  for (const [label, val] of p.blocks) h += '<div class="block"><h3>' + esc(label) + '</h3>' + val + '</div>';
+  if (!h) h = '<div class="block"><span class="empty">No description on the map for this place.</span></div>';
   $('i-blocks').innerHTML = h;
   $('info').hidden = false;
   $('info').scrollTop = 0;

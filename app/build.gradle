@@ -6,8 +6,8 @@ android {
         applicationId 'com.yael.italy2026'
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '2.0'
+        versionCode 6
+        versionName '2.1'
     }
     flavorDimensions 'trip'
     productFlavors {

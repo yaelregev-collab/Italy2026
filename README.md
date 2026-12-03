@@ -16,3 +16,8 @@ Each place shows its map icon, address, **Waze** (navigates to the exact pin), *
 
 ## Install
 Open the APK on the phone and allow "Install unknown apps". All builds share one signing key, so updates install over the previous version.
+
+## iPhone (web version)
+`python3 tools/web_page.py app/src/<trip>/assets/index.html > web/<trip>.html` makes the same screen as a web page
+(Waze buttons use Waze's https links, Copy uses the browser clipboard). It is published as a claude.ai page;
+in Safari: Share → Add to Home Screen.
